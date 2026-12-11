@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>트친 찾기 테스트 페이지</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-4">
+  <div class="max-w-xl mx-auto space-y-4">
+
+    <!-- 상단 서버/테스트 컨트롤 -->
+    <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-sm font-extrabold text-sky-950">테스트용 트친 찾기 / 게시판 검증기</h1>
+        <span id="wsStatus" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+          WS 대기
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">WORKER_BASE_URL</label>
+          <input id="baseUrlInput" type="text" value="https://chat-server.dlsgjk12.workers.dev" class="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 font-mono text-[11px]" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">WORKER_WS_URL</label>
+          <input id="wsUrlInput" type="text" value="wss://chat-server.dlsgjk12.workers.dev/ws" class="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 font-mono text-[11px]" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="checkHealth()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold cursor-pointer">
+          /health 확인
+        </button>
+        <button type="button" onclick="toggleWsTest()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold cursor-pointer">
+          WS 연결/해제
+        </button>
+        <button type="button" onclick="openAdminModal()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold cursor-pointer">
+          제작자 키 인증
+        </button>
+        <button type="button" onclick="seedDummyPostsLocal()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-extrabold cursor-pointer">
+          댓글 스크롤 테스트용 글 추가(로컬)
+        </button>
+      </div>
+
+      <pre id="debugLog" class="bg-slate-950 text-emerald-300 rounded-xl p-3 text-[11px] overflow-x-auto max-h-36">로그 대기 중...</pre>
+    </section>
+
+    <!-- 유닛 & 매칭 옵션 테스트 -->
+    <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-extrabold text-sky-950">유닛 & 매칭 조건</h2>
+        <span id="nickPreview" class="text-xs font-extrabold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-lg">앙스타 P</span>
+      </div>
+
+      <div id="unitButtons" class="flex flex-wrap gap-1.5"></div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <div class="flex items-center gap-1.5 text-xs">
+          <button type="button" id="modeAllBtn" onclick="setUnitMode('all')" class="px-2.5 py-1 rounded-lg bg-sky-500 text-white font-extrabold cursor-pointer">전체</button>
+          <button type="button" id="modeSameBtn" onclick="setUnitMode('same_unit')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-extrabold cursor-pointer">같은 유닛만</button>
+        </div>
+        <button type="button" onclick="sendQueueTest()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold cursor-pointer">
+          대기열 테스트 전송
+        </button>
+      </div>
+    </section>
+
+    <!-- 게시판 & 댓글 스크롤 고정 테스트 -->
+    <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-extrabold text-sky-950">게시판 & 댓글 테스트</h2>
+        <button type="button" onclick="fetchBoard()" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 text-xs font-extrabold cursor-pointer">
+          서버 목록 불러오기
+        </button>
+      </div>
+
+      <form onsubmit="createPost(event)" class="space-y-2">
+        <textarea id="postInput" rows="2" placeholder="테스트 글 내용 입력..." class="w-full border border-slate-200 rounded-xl p-2.5 text-xs"></textarea>
+        <div class="flex items-center justify-between">
+          <button type="button" onclick="openAdminModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold cursor-pointer">
+            제작자 키
+          </button>
+          <button type="submit" class="px-4 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold cursor-pointer">
+            글 올리기
+          </button>
+        </div>
+      </form>
+
+      <div id="postList" class="space-y-3"></div>
+    </section>
+  </div>
+
+  <!-- 제작자 키 인증 모달 -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 px-4 flex items-center justify-center">
+    <div class="bg-white rounded-2xl p-4 max-w-xs w-full border border-slate-200 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-sky-950">제작자 키 인증</h3>
+        <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600 text-xs cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <input id="adminKeyInput" type="password" placeholder="비번 입력 (예: 8472916305)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+      <p id="adminError" class="hidden text-[11px] font-bold text-rose-500"></p>
+      <div class="flex justify-end gap-1.5">
+        <button type="button" onclick="closeAdminModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">취소</button>
+        <button type="button" onclick="submitAdminKey()" class="px-3.5 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-extrabold cursor-pointer">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 삭제 확인 모달 -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 px-4 flex items-center justify-center">
+    <div class="bg-white rounded-2xl p-4 max-w-xs w-full border border-slate-200 shadow-xl space-y-3 text-center">
+      <p class="text-xs font-extrabold text-slate-800">삭제 하시겠습니까?</p>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeDeleteModal()" class="flex-1 py-2 rounded-xl bg-slate-100 text-xs font-extrabold cursor-pointer">취소</button>
+        <button type="button" onclick="confirmDelete()" class="flex-1 py-2 rounded-xl bg-rose-500 text-white text-xs font-extrabold cursor-pointer">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var UNITS = ["fine", "Trickstar", "流星隊", "ALKALOID", "Eden", "Valkyrie", "Knights", "Switch"];
+    var selectedUnits = [];
+    var unitMode = "all";
+    var posts = [];
+    var adminKey = "";
+    var isAdmin = false;
+    var pendingDelete = null;
+    var ws = null;
+
+    var clientId = localStorage.getItem("test_client_id");
+    if (!clientId) {
+      clientId = "test-" + Math.random().toString(36).slice(2, 8);
+      localStorage.setItem("test_client_id", clientId);
+    }
+
+    function logMsg(label, obj) {
+      var el = document.getElementById("debugLog");
+      var line = "[" + new Date().toLocaleTimeString() + "] " + label + (obj !== undefined ? " " + JSON.stringify(obj) : "");
+      el.textContent = line + "\n" + el.textContent.slice(0, 1800);
+    }
+
+    function getBaseUrl() {
+      return document.getElementById("baseUrlInput").value.trim().replace(/\/+$/, "");
+    }
+
+    function getWsUrl() {
+      return document.getElementById("wsUrlInput").value.trim();
+    }
+
+    function getNick() {
+      return selectedUnits.length ? selectedUnits.join(" · ") + " P" : "앙스타 P";
+    }
+
+    function renderUnits() {
+      var wrap = document.getElementById("unitButtons");
+      document.getElementById("nickPreview").textContent = getNick();
+      wrap.innerHTML = UNITS.map(function(u) {
+        var active = selectedUnits.indexOf(u) !== -1;
+        return '<button type="button" onclick="toggleUnit(\'' + u + '\')" class="px-2.5 py-1 rounded-full text-xs font-extrabold cursor-pointer ' +
+          (active ? "bg-sky-500 text-white" : "bg-sky-50 text-slate-700 border border-sky-100") + '">' + u + "</button>";
+      }).join("");
+    }
+
+    function toggleUnit(u) {
+      var idx = selectedUnits.indexOf(u);
+      if (idx !== -1) selectedUnits.splice(idx, 1);
+      else {
+        if (selectedUnits.length >= 2) selectedUnits.shift();
+        selectedUnits.push(u);
+      }
+      renderUnits();
+    }
+
+    function setUnitMode(m) {
+      unitMode = m;
+      document.getElementById("modeAllBtn").className = "px-2.5 py-1 rounded-lg font-extrabold cursor-pointer " + (m === "all" ? "bg-sky-500 text-white" : "bg-slate-100 text-slate-700");
+      document.getElementById("modeSameBtn").className = "px-2.5 py-1 rounded-lg font-extrabold cursor-pointer " + (m === "same_unit" ? "bg-sky-500 text-white" : "bg-slate-100 text-slate-700");
+    }
+
+    async function checkHealth() {
+      try {
+        var res = await fetch(getBaseUrl() + "/health");
+        var data = await res.json();
+        logMsg("HEALTH", data);
+      } catch (e) {
+        logMsg("HEALTH_ERR", String(e));
+      }
+    }
+
+    function toggleWsTest() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+        return;
+      }
+      var url = getWsUrl() + "?clientId=" + encodeURIComponent(clientId) + "&nick=" + encodeURIComponent(getNick()) + "&matchUnitMode=" + encodeURIComponent(unitMode);
+      ws = new WebSocket(url);
+      ws.onopen = function() {
+        document.getElementById("wsStatus").textContent = "WS 연결됨";
+        logMsg("WS_OPEN");
+      };
+      ws.onmessage = function(ev) {
+        var msg = JSON.parse(ev.data);
+        logMsg("WS_MSG", msg);
+        if (msg.type === "board_updated" && Array.isArray(msg.posts)) {
+          posts = msg.posts;
+          if (!isTypingInComment()) renderPosts();
+        }
+      };
+      ws.onclose = function() {
+        document.getElementById("wsStatus").textContent = "WS 끊김";
+        logMsg("WS_CLOSE");
+      };
+    }
+
+    function sendQueueTest() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        logMsg("QUEUE_SKIP", "먼저 WS 연결을 눌러줘");
+        return;
+      }
+      ws.send(JSON.stringify({
+        type: "join_queue",
+        nick: getNick(),
+        units: selectedUnits,
+        matchUnitMode: unitMode
+      }));
+      logMsg("JOIN_QUEUE", { nick: getNick(), units: selectedUnits, matchUnitMode: unitMode });
+    }
+
+    function openAdminModal() {
+      document.getElementById("adminError").classList.add("hidden");
+      document.getElementById("adminModal").classList.remove("hidden");
+    }
+
+    function closeAdminModal() {
+      document.getElementById("adminModal").classList.add("hidden");
+    }
+
+    async function submitAdminKey() {
+      var val = document.getElementById("adminKeyInput").value.trim();
+      try {
+        var res = await fetch(getBaseUrl() + "/board/admin/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ adminKey: val })
+        });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+          adminKey = val;
+          isAdmin = true;
+          closeAdminModal();
+          renderPosts();
+          logMsg("ADMIN_AUTH_OK");
+          return;
+        }
+      } catch (e) {}
+      isAdmin = false;
+      var err = document.getElementById("adminError");
+      err.textContent = "비밀번호가 일치하지 않아요.";
+      err.classList.remove("hidden");
+      logMsg("ADMIN_AUTH_FAIL");
+    }
+
+    function isTypingInComment() {
+      var el = document.activeElement;
+      return Boolean(el && el.id && el.id.indexOf("cmtInput-") === 0);
+    }
+
+    function seedDummyPostsLocal() {
+      var sampleComments = [];
+      for (var i = 1; i <= 8; i++) {
+        sampleComments.push({ id: "c-" + i, authorNick: "테스트 P " + i, text: "스크롤 테스트 댓글 " + i + "번입니다." });
+      }
+      posts = [{
+        id: "local-test-1",
+        authorId: "other-user",
+        nick: "Knights P",
+        units: ["Knights"],
+        content: "댓글이 많을 때 입력창 타이핑/전송 중 스크롤이 위로 튀는지 확인하는 테스트 글",
+        comments: sampleComments
+      }];
+      renderPosts();
+      logMsg("LOCAL_SEED_ADDED");
+    }
+
+    async function fetchBoard() {
+      try {
+        var res = await fetch(getBaseUrl() + "/board", { cache: "no-store" });
+        var data = await res.json();
+        if (data.ok && Array.isArray(data.posts)) {
+          posts = data.posts;
+          renderPosts();
+          logMsg("BOARD_LOADED", { count: posts.length });
+        }
+      } catch (e) {
+        logMsg("BOARD_ERR", String(e));
+      }
+    }
+
+    async function createPost(e) {
+      e.preventDefault();
+      var inp = document.getElementById("postInput");
+      var content = inp.value.trim();
+      if (!content) return;
+      try {
+        var res = await fetch(getBaseUrl() + "/board", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ authorId: clientId, nick: getNick(), units: selectedUnits, content: content })
+        });
+        var data = await res.json();
+        if (data.ok && Array.isArray(data.posts)) {
+          posts = data.posts;
+          inp.value = "";
+          renderPosts();
+          logMsg("POST_CREATED");
+        }
+      } catch (err) {
+        logMsg("POST_ERR", String(err));
+      }
+    }
+
+    function addCommentLocalOrServer(e, postId) {
+      e.preventDefault();
+      var inp = document.getElementById("cmtInput-" + postId);
+      var text = inp ? inp.value.trim() : "";
+      if (!text) return;
+
+      if (postId.indexOf("local-") === 0) {
+        var target = posts.find(function(p) { return p.id === postId; });
+        if (target) {
+          target.comments.push({ id: "c-" + Date.now(), authorNick: getNick(), text: text });
+          renderPosts(postId);
+          var next = document.getElementById("cmtInput-" + postId);
+          if (next) { next.value = ""; next.focus(); }
+        }
+        return;
+      }
+
+      fetch(getBaseUrl() + "/board/comment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postId: postId, authorId: clientId, authorNick: getNick(), text: text })
+      }).then(function(r) { return r.json(); }).then(function(data) {
+        if (data.ok && Array.isArray(data.posts)) {
+          posts = data.posts;
+          renderPosts(postId);
+          var next = document.getElementById("cmtInput-" + postId);
+          if (next) { next.value = ""; next.focus(); }
+        }
+      });
+    }
+
+    function askDelete(kind, postId, commentId) {
+      pendingDelete = { kind: kind, postId: postId, commentId: commentId };
+      document.getElementById("deleteModal").classList.remove("hidden");
+    }
+
+    function closeDeleteModal() {
+      pendingDelete = null;
+      document.getElementById("deleteModal").classList.add("hidden");
+    }
+
+    async function confirmDelete() {
+      var act = pendingDelete;
+      closeDeleteModal();
+      if (!act) return;
+
+      if (act.postId.indexOf("local-") === 0) {
+        posts = posts.filter(function(p) { return p.id !== act.postId; });
+        renderPosts();
+        logMsg("LOCAL_DELETED", act);
+        return;
+      }
+
+      var endpoint = act.kind === "comment" ? "/board/comment/delete" : "/board/delete";
+      var body = act.kind === "comment"
+        ? { postId: act.postId, commentId: act.commentId, adminKey: adminKey }
+        : { postId: act.postId, authorId: clientId, adminKey: isAdmin ? adminKey : "" };
+
+      var res = await fetch(getBaseUrl() + endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      var data = await res.json();
+      if (data.ok && Array.isArray(data.posts)) {
+        posts = data.posts;
+        renderPosts();
+        logMsg("SERVER_DELETED", act);
+      }
+    }
+
+    function renderPosts(scrollToPostId) {
+      var scrolls = {};
+      document.querySelectorAll("[data-cmt-box]").forEach(function(box) {
+        scrolls[box.getAttribute("data-cmt-box")] = box.scrollTop;
+      });
+
+      var list = document.getElementById("postList");
+      list.innerHTML = posts.map(function(p) {
+        var isMine = p.authorId === clientId;
+        var canDelPost = isMine || isAdmin;
+        var cmts = Array.isArray(p.comments) ? p.comments : [];
+        return (
+          '<article class="border border-slate-200 rounded-xl p-3 space-y-2">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="text-xs font-extrabold text-sky-900">' + p.nick + (isMine ? " (내 글)" : "") + "</span>" +
+              (canDelPost
+                ? '<button type="button" onclick="askDelete(\'post\', \'' + p.id + '\', \'\')" class="px-2 py-0.5 rounded bg-rose-50 text-rose-600 text-[11px] font-extrabold cursor-pointer">삭제</button>'
+                : "") +
+            "</div>" +
+            '<p class="text-xs text-slate-700">' + p.content + "</p>" +
+            '<div data-cmt-box="' + p.id + '" class="max-h-36 overflow-y-auto space-y-1 bg-slate-50 p-2 rounded-lg">' +
+              cmts.map(function(c) {
+                return '<div class="flex items-center justify-between gap-2 text-[11px] bg-white px-2 py-1 rounded border border-slate-100">' +
+                  '<span><b>' + (c.authorNick || "P") + ':</b> ' + c.text + "</span>" +
+                  (isAdmin && c.id
+                    ? '<button type="button" onclick="askDelete(\'comment\', \'' + p.id + '\', \'' + c.id + '\')" class="text-rose-500 font-bold cursor-pointer">삭제</button>'
+                    : "") +
+                "</div>";
+              }).join("") +
+            "</div>" +
+            '<form onsubmit="addCommentLocalOrServer(event, \'' + p.id + '\')" class="flex gap-1.5">' +
+              '<input id="cmtInput-' + p.id + '" type="text" placeholder="댓글 입력..." class="flex-1 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs" />' +
+              '<button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-500 text-white text-xs font-extrabold cursor-pointer">댓글 달기</button>' +
+            "</form>" +
+          "</article>"
+        );
+      }).join("");
+
+      document.querySelectorAll("[data-cmt-box]").forEach(function(box) {
+        var pid = box.getAttribute("data-cmt-box");
+        if (scrollToPostId && pid === scrollToPostId) box.scrollTop = box.scrollHeight;
+        else if (scrolls[pid] !== undefined) box.scrollTop = scrolls[pid];
+      });
+    }
+
+    renderUnits();
+    renderPosts();
+  </script>
+</body>
+</html>
